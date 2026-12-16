@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import secrets
 import time
 from collections import defaultdict, deque
@@ -13,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
@@ -35,6 +36,7 @@ from app.schemas import (
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 MAX_BODY_BYTES = 16384  # 16 KB
+logger = logging.getLogger(__name__)
 
 
 class _SlidingWindowLimiter:
@@ -155,6 +157,31 @@ def create_app(
             return JSONResponse({"message": "I4BC HL Bridge API is running."})
         return FileResponse(str(index_path))
 
+    @app.get("/guide", include_in_schema=False)
+    def serve_guide():
+        guide_path = STATIC_DIR / "guide.html"
+        if not guide_path.exists():
+            raise HTTPException(status_code=404, detail="Guide not found.")
+        return FileResponse(str(guide_path))
+
+    @app.get("/sitemap.xml", include_in_schema=False)
+    def serve_sitemap(settings: Settings = Depends(_get_settings)):
+        base = settings.public_base_url.rstrip("/")
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            f"  <url><loc>{base}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n"
+            f"  <url><loc>{base}/guide</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>\n"
+            "</urlset>\n"
+        )
+        return Response(content=xml, media_type="application/xml")
+
+    @app.get("/robots.txt", include_in_schema=False)
+    def serve_robots(settings: Settings = Depends(_get_settings)):
+        base = settings.public_base_url.rstrip("/")
+        txt = f"User-agent: *\nAllow: /\nSitemap: {base}/sitemap.xml\n"
+        return Response(content=txt, media_type="text/plain")
+
     @app.get("/health", response_model=HealthResponse)
     def health(settings: Settings = Depends(_get_settings)):
         return HealthResponse(
@@ -234,8 +261,16 @@ def create_app(
             )
             db.add(account)
 
-        db.commit()
-        db.refresh(account)
+        try:
+            db.commit()
+            db.refresh(account)
+        except Exception as exc:
+            db.rollback()
+            logger.exception("Database error while registering wallet %s: %s", payload.main_wallet_address, exc)
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to save registration in database. Check server storage permissions.",
+            ) from exc
 
         base_url = settings.public_base_url.rstrip("/")
         webhook_url = f"{base_url}/webhook/{account.secret_token}"

@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>I4BC HL Bridge — Non-Custodial TradingView to Hyperliquid</title>
+  <title>I4BC HL Bridge — Free TradingView to Hyperliquid Webhook ($0/mo, Non-Custodial)</title>
+  <meta name="description" content="Zero-subscription, non-custodial TradingView-to-Hyperliquid webhook bridge powered by Hyperliquid Builder Codes (0.03% fee only on fills). Revocable in 1 click." />
+  <meta property="og:title" content="I4BC HL Bridge — Free TradingView to Hyperliquid Webhook" />
+  <meta property="og:description" content="$0/month, non-custodial TradingView-to-Hyperliquid webhook bridge powered by Hyperliquid Builder Codes." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://hlbridge.i4bc.com/" />
+  <link rel="canonical" href="https://hlbridge.i4bc.com/" />
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
   <style>
     :root {
@@ -177,6 +183,10 @@
       <div>
         <h1>I4BC HL Bridge</h1>
         <p class="subtitle">Zero-subscription, non-custodial TradingView &rarr; Hyperliquid webhook bridge powered by Builder Codes.</p>
+        <div class="muted" style="font-size: 0.84rem; margin-top: 0.35rem; display: flex; gap: 1rem;">
+          <a href="/guide">Setup Guide &amp; Pine Script</a>
+          <a href="https://github.com/proiek-labs/hl-bridge" target="_blank" rel="noopener noreferrer">Open-Source GitHub</a>
+        </div>
       </div>
       <div style="text-align: right;">
         <span id="networkBadge" class="badge testnet">loading...</span>
@@ -219,23 +229,35 @@
     <!-- STEP 3 -->
     <section class="card">
       <div class="step-header">
-        <div class="step-title"><span class="step-num">3</span> Register Hyperliquid API (Agent) Wallet</div>
+        <div class="step-title"><span class="step-num">3</span> Authorize &amp; Register API (Agent) Wallet</div>
         <span id="regBadge" class="status-pill">Not Registered</span>
       </div>
       <p class="muted">
-        Create a trade-only API Wallet in Hyperliquid (<span class="mono">More &rarr; API</span>), authorize it, and paste its private key below.
-        <strong>Never paste your main wallet private key</strong> — an API (Agent) wallet can only place/cancel orders and <strong>CANNOT withdraw funds</strong>.
+        Generate a fresh trade-only API (Agent) wallet in your browser and authorize it in 1 click.
+        <strong>Never use your main wallet private key</strong> — an API wallet can only place/cancel orders and <strong>CANNOT withdraw funds</strong>.
         Your agent key is encrypted at rest with AES-256-GCM.
       </p>
-      <label for="agentKeyInput">API (Agent) Wallet Private Key (0x...)</label>
-      <input id="agentKeyInput" type="password" placeholder="0x..." autocomplete="off" />
 
       <label for="slippageInput">Default Market Slippage (bps, 50 = 0.50%)</label>
       <input id="slippageInput" type="number" value="50" min="1" max="1000" />
 
       <div class="row">
-        <button id="registerBtn" class="btn" disabled>Generate TradingView Webhook</button>
+        <button id="autoAgentBtn" class="btn" disabled>Auto-Generate &amp; Authorize API Wallet (Recommended)</button>
       </div>
+
+      <details style="margin-top: 1.1rem; border: 1px solid var(--card-border); border-radius: 8px; padding: 0.85rem 1rem; background: #0c1016;">
+        <summary style="cursor: pointer; color: var(--muted); font-size: 0.9rem; font-weight: 500;">Or paste an existing API Wallet Private Key</summary>
+        <div style="margin-top: 0.85rem; padding: 0.75rem; border-radius: 8px; border: 1px solid var(--card-border); background: #090c10; font-size: 0.84rem;">
+          <div style="color: var(--red); margin-bottom: 0.35rem;">&#10060; <strong>Public Address</strong> (<span class="mono">42 chars</span>, e.g. <span class="mono">0x42ef...a16</span>) &mdash; <strong>Do NOT paste this</strong></div>
+          <div style="color: var(--green);">&#9989; <strong>API Wallet Private Key</strong> (<span class="mono">66 chars</span>, shown once in Hyperliquid's popup) &mdash; <strong>Paste this</strong></div>
+        </div>
+        <label for="agentKeyInput">API (Agent) Wallet Private Key (66 chars, 0x...)</label>
+        <input id="agentKeyInput" type="password" placeholder="0x... (66 characters)" autocomplete="off" />
+        <div class="row">
+          <button id="registerBtn" class="btn btn-secondary" disabled>Generate TradingView Webhook</button>
+        </div>
+      </details>
+
       <div id="regMsg" class="alert"></div>
 
       <div id="webhookOutput" style="display: none; margin-top: 1.25rem;">
@@ -397,6 +419,7 @@
         $("feeBadge").textContent = `Approved (${feeTenths / 1000}%)`;
         $("feeBadge").className = "status-pill status-ok";
         showAlert(box, `Builder fee already approved: ${feeTenths} tenths-bps (${feeTenths / 1000}%).`, "ok");
+        $("autoAgentBtn").disabled = false;
         $("registerBtn").disabled = false;
       } else {
         $("feeBadge").textContent = "Not Approved";
@@ -490,52 +513,136 @@
       }
     });
 
+    async function submitRegister(agentPrivateKey) {
+      const msgBox = $("regMsg");
+      const slippageBps = parseInt($("slippageInput").value, 10) || 50;
+
+      const resp = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          main_wallet_address: state.walletAddress,
+          agent_private_key: agentPrivateKey,
+          default_slippage_bps: slippageBps,
+        }),
+      });
+      let data = {};
+      try {
+        data = await resp.json();
+      } catch (_e) {
+        data = { detail: `HTTP ${resp.status} ${resp.statusText}` };
+      }
+      if (!resp.ok) {
+        showAlert(msgBox, formatApiError(data.detail, "Registration failed."), "err");
+        return false;
+      }
+
+      state.secretToken = data.secret_token;
+      state.webhookUrl = data.webhook_url;
+      $("agentKeyInput").value = "";
+      $("regBadge").textContent = "Registered";
+      $("regBadge").className = "status-pill status-ok";
+      showAlert(msgBox, `Registered! Authorized Agent: ${data.agent_address}`, "ok");
+
+      $("webhookUrlInput").value = data.webhook_url;
+      $("tvPayloadPre").textContent = JSON.stringify(data.tradingview_payload_template, null, 2);
+      $("webhookOutput").style.display = "block";
+      $("logsCard").style.display = "block";
+      await refreshLogs();
+      return true;
+    }
+
+    $("autoAgentBtn").addEventListener("click", async () => {
+      if (!state.signer || !state.walletAddress) return;
+      const msgBox = $("regMsg");
+      const btn = $("autoAgentBtn");
+      btn.disabled = true;
+      try {
+        await ensureArbitrum();
+        const ephemeralWallet = ethers.Wallet.createRandom();
+        const nonce = Date.now();
+        const hlChain = state.network === "mainnet" ? "Mainnet" : "Testnet";
+        const agentName = "I4BC HL Bridge";
+
+        const domain = {
+          name: "HyperliquidSignTransaction",
+          version: "1",
+          chainId: 42161,
+          verifyingContract: "0x0000000000000000000000000000000000000000",
+        };
+        const types = {
+          "HyperliquidTransaction:ApproveAgent": [
+            { name: "hyperliquidChain", type: "string" },
+            { name: "agentAddress", type: "address" },
+            { name: "agentName", type: "string" },
+            { name: "nonce", type: "uint64" },
+          ],
+        };
+        const message = {
+          hyperliquidChain: hlChain,
+          agentAddress: ethers.getAddress(ephemeralWallet.address),
+          agentName,
+          nonce,
+        };
+
+        showAlert(msgBox, "Please sign the ApproveAgent request in your wallet...", "warn");
+        const rawSig = await state.signer.signTypedData(domain, types, message);
+        const sig = ethers.Signature.from(rawSig);
+
+        const body = {
+          action: {
+            type: "approveAgent",
+            hyperliquidChain: hlChain,
+            signatureChainId: "0xa4b1",
+            agentAddress: ephemeralWallet.address.toLowerCase(),
+            agentName,
+            nonce,
+          },
+          nonce,
+          signature: { r: sig.r, s: sig.s, v: sig.v },
+        };
+
+        const hlResp = await fetch(hlExchangeUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const hlJson = await hlResp.json();
+        if (hlJson.status !== "ok") {
+          showAlert(msgBox, "Hyperliquid rejected agent authorization: " + JSON.stringify(hlJson), "err");
+          return;
+        }
+
+        await submitRegister(ephemeralWallet.privateKey);
+      } catch (err) {
+        showAlert(msgBox, "Auto-generate failed: " + (err.message || err), "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     $("registerBtn").addEventListener("click", async () => {
       const msgBox = $("regMsg");
       let agentKey = $("agentKeyInput").value.trim();
-      if (/^[0-9a-fA-F]{64}$/.test(agentKey)) {
-        agentKey = "0x" + agentKey;
-      }
-      const slippageBps = parseInt($("slippageInput").value, 10) || 50;
 
       if (!agentKey) {
         showAlert(msgBox, "Please paste your Hyperliquid API (Agent) Wallet private key.", "err");
         return;
       }
+      if (agentKey.length === 42) {
+        showAlert(
+          msgBox,
+          "That looks like a 42-character public address. Please paste the 66-character API Wallet Private Key (or use the 1-click button above).",
+          "err"
+        );
+        return;
+      }
+      if (/^[0-9a-fA-F]{64}$/.test(agentKey)) {
+        agentKey = "0x" + agentKey;
+      }
 
       try {
-        const resp = await fetch("/api/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            main_wallet_address: state.walletAddress,
-            agent_private_key: agentKey,
-            default_slippage_bps: slippageBps,
-          }),
-        });
-        let data = {};
-        try {
-          data = await resp.json();
-        } catch (_e) {
-          data = { detail: `HTTP ${resp.status} ${resp.statusText}` };
-        }
-        if (!resp.ok) {
-          showAlert(msgBox, formatApiError(data.detail, "Registration failed."), "err");
-          return;
-        }
-
-        state.secretToken = data.secret_token;
-        state.webhookUrl = data.webhook_url;
-        $("agentKeyInput").value = "";
-        $("regBadge").textContent = "Registered";
-        $("regBadge").className = "status-pill status-ok";
-        showAlert(msgBox, `Registered! Authorized Agent: ${data.agent_address}`, "ok");
-
-        $("webhookUrlInput").value = data.webhook_url;
-        $("tvPayloadPre").textContent = JSON.stringify(data.tradingview_payload_template, null, 2);
-        $("webhookOutput").style.display = "block";
-        $("logsCard").style.display = "block";
-        await refreshLogs();
+        await submitRegister(agentKey);
       } catch (err) {
         showAlert(msgBox, "Error: " + (err.message || err), "err");
       }

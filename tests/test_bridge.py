@@ -405,3 +405,24 @@ def test_security_headers_payload_limit_and_rate_limiting(api_client):
         },
     )
     assert r_429.status_code == 429
+
+
+# ---------------------------------------------------------------------------
+# 7. SEO Endpoints: /guide, /sitemap.xml, /robots.txt
+# ---------------------------------------------------------------------------
+
+def test_seo_endpoints(api_client):
+    client, _mock_hl, _agent = api_client
+
+    r_guide = client.get("/guide")
+    assert r_guide.status_code == 200
+    assert "Free TradingView Alerts to Hyperliquid Webhook" in r_guide.text
+
+    r_sitemap = client.get("/sitemap.xml")
+    assert r_sitemap.status_code == 200
+    assert "application/xml" in r_sitemap.headers.get("content-type", "")
+    assert "https://hlbridge.i4bc.com/guide" in r_sitemap.text
+
+    r_robots = client.get("/robots.txt")
+    assert r_robots.status_code == 200
+    assert "Sitemap: https://hlbridge.i4bc.com/sitemap.xml" in r_robots.text
