@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -32,6 +34,32 @@ from app.schemas import (
 )
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+MAX_BODY_BYTES = 16384  # 16 KB
+
+
+class _SlidingWindowLimiter:
+    """Simple in-memory sliding-window rate limiter."""
+
+    def __init__(self) -> None:
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def allow(self, key: str, limit: int, window_seconds: int = 60) -> bool:
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        q = self._hits[key]
+        while q and q[0] <= cutoff:
+            q.popleft()
+        if len(q) >= limit:
+            return False
+        q.append(now)
+        return True
+
+
+def _client_ip(request: Request) -> str:
+    cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+    if cf_ip:
+        return cf_ip
+    return request.client.host if request.client else "unknown"
 
 
 @asynccontextmanager
@@ -58,15 +86,64 @@ def create_app(
     def _get_hl_service() -> HyperliquidService:
         return hl_service_override or HyperliquidService(_get_settings())
 
+    limiter = _SlidingWindowLimiter()
+
     @app.middleware("http")
-    async def us_geofence_middleware(request: Request, call_next):
+    async def security_and_protection_middleware(request: Request, call_next):
+        # 1. US Geofencing
         country = request.headers.get("CF-IPCountry", "").strip().upper()
         if country == "US":
-            return JSONResponse(
+            resp = JSONResponse(
                 status_code=451,
                 content={"detail": "Unavailable For Legal Reasons: Service is not available in the US."},
             )
-        return await call_next(request)
+        else:
+            # 2. Payload size cap (16 KB)
+            content_length = request.headers.get("content-length")
+            too_large = False
+            if content_length is not None:
+                try:
+                    if int(content_length) > MAX_BODY_BYTES:
+                        too_large = True
+                except ValueError:
+                    too_large = True
+            elif request.method in ("POST", "PUT", "PATCH"):
+                body = await request.body()
+                if len(body) > MAX_BODY_BYTES:
+                    too_large = True
+
+            if too_large:
+                resp = JSONResponse(
+                    status_code=413,
+                    content={"detail": f"Payload Too Large: max {MAX_BODY_BYTES} bytes allowed."},
+                )
+            else:
+                # 3. In-memory rate limiting
+                path = request.url.path
+                ip = _client_ip(request)
+                allowed = True
+                if path == "/api/register" and request.method == "POST":
+                    allowed = limiter.allow(f"reg:{ip}", limit=5, window_seconds=60)
+                elif path.startswith("/webhook/") and request.method == "POST":
+                    token_part = path.removeprefix("/webhook/").split("/")[0]
+                    allowed = limiter.allow(f"wh:{token_part}", limit=30, window_seconds=60)
+                elif path.startswith("/api/logs/") and request.method == "GET":
+                    allowed = limiter.allow(f"logs:{ip}", limit=60, window_seconds=60)
+
+                if not allowed:
+                    resp = JSONResponse(
+                        status_code=429,
+                        content={"detail": "Too Many Requests: rate limit exceeded."},
+                    )
+                else:
+                    resp = await call_next(request)
+
+        # 4. Strict security headers
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        resp.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        return resp
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

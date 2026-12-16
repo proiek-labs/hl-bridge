@@ -5,13 +5,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+RUN groupadd --system hlbridge && useradd --system --gid hlbridge --no-create-home hlbridge
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app/ ./app/
 COPY static/ ./static/
 
-RUN mkdir -p /app/data
+RUN mkdir -p /app/data && chown -R hlbridge:hlbridge /app
+
+USER hlbridge
 
 EXPOSE 8000
 

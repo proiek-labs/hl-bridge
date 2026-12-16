@@ -359,3 +359,49 @@ def test_register_with_and_without_0x_and_case_insensitive_extra_agents():
         assert "not an active authorized API Wallet" in r_unauth.json()["detail"]
 
     conn.close()
+
+
+# ---------------------------------------------------------------------------
+# 6. Security Hardening: Headers, 16 KB Payload Limit (413), Rate Limit (429)
+# ---------------------------------------------------------------------------
+
+def test_security_headers_payload_limit_and_rate_limiting(api_client):
+    client, _mock_hl, agent_acct = api_client
+
+    # 1) Strict security headers on responses
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.headers.get("X-Content-Type-Options") == "nosniff"
+    assert health.headers.get("X-Frame-Options") == "DENY"
+    assert health.headers.get("Referrer-Policy") == "no-referrer"
+    assert health.headers.get("Permissions-Policy") == "geolocation=(), microphone=(), camera=()"
+
+    # 2) Payload > 16 KB rejected with HTTP 413
+    oversized = {"padding": "x" * 17000}
+    r_413 = client.post("/api/register", json=oversized)
+    assert r_413.status_code == 413
+
+    # 3) Rate limiting on POST /api/register (max 5 req/min per IP -> 6th returns 429)
+    main_wallet = Account.create().address
+    for i in range(5):
+        r = client.post(
+            "/api/register",
+            headers={"CF-Connecting-IP": "198.51.100.77"},
+            json={
+                "main_wallet_address": main_wallet,
+                "agent_private_key": agent_acct.key.hex(),
+                "default_slippage_bps": 50,
+            },
+        )
+        assert r.status_code == 200, f"request {i+1} unexpectedly failed: {r.text}"
+
+    r_429 = client.post(
+        "/api/register",
+        headers={"CF-Connecting-IP": "198.51.100.77"},
+        json={
+            "main_wallet_address": main_wallet,
+            "agent_private_key": agent_acct.key.hex(),
+            "default_slippage_bps": 50,
+        },
+    )
+    assert r_429.status_code == 429
