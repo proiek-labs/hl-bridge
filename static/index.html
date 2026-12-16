@@ -263,7 +263,7 @@
       <div id="webhookOutput" style="display: none; margin-top: 1.25rem;">
         <label>Your Personal TradingView Webhook URL</label>
         <div class="row" style="margin-top: 0.25rem;">
-          <input id="webhookUrlInput" type="text" readonly />
+          <input id="webhookUrlInput" type="text" readonly style="line-height: 1.6; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;" />
           <button id="copyUrlBtn" class="btn btn-secondary btn-sm">Copy URL</button>
         </div>
 
@@ -275,6 +275,9 @@
           <button id="closeTestBtn" class="btn btn-secondary btn-sm">Close BTC Position</button>
           <button id="refreshLogsBtn" class="btn btn-secondary btn-sm">Refresh Logs</button>
         </div>
+        <p class="muted" style="font-size: 0.82rem; margin-top: 0.6rem; margin-bottom: 0;">
+          Optional live smoke test: opens a minimum $12 BTC market long on Mainnet using real funds so you can verify execution end-to-end, then click "Close BTC Position" immediately to exit (<code>reduce_only=true</code>).
+        </p>
         <div id="testOrderMsg" class="alert"></div>
       </div>
     </section>
