@@ -28,17 +28,20 @@ plot(fastEma, "Fast EMA", color=color.new(color.aqua, 0), linewidth=2)
 plot(slowEma, "Slow EMA", color=color.new(color.orange, 0), linewidth=2)
 
 // === Non-Repainting Signals (Confirmed Bar Close Only) ===
-longSignal  = barstate.isconfirmed and ta.crossover(fastEma, slowEma)
-shortSignal = barstate.isconfirmed and ta.crossunder(fastEma, slowEma)
+crossUp     = ta.crossover(fastEma, slowEma)
+crossDown   = ta.crossunder(fastEma, slowEma)
+longSignal  = barstate.isconfirmed and crossUp
+shortSignal = barstate.isconfirmed and crossDown
 
 // === JSON Payload Builders ===
 f_makePayload(string actionStr, bool reduceOnly) =>
-    '{"action":"' + actionStr +
-    '","symbol":"' + symbolOverride +
-    '","size_usd":' + str.tostring(orderSizeUsd) +
-    ',"order_type":"market","limit_px":null,"reduce_only":' + (reduceOnly ? "true" : "false") +
-    ',"slippage_bps":' + str.tostring(slippageBps) +
-    ',"idempotency_key":"' + str.tostring(timenow) + '_' + symbolOverride + '_' + actionStr + '"}'
+    string p = '{"action":"' + actionStr
+    p += '","symbol":"' + symbolOverride
+    p += '","size_usd":' + str.tostring(orderSizeUsd)
+    p += ',"order_type":"market","limit_px":null,"reduce_only":' + (reduceOnly ? "true" : "false")
+    p += ',"slippage_bps":' + str.tostring(slippageBps)
+    p += ',"idempotency_key":"' + str.tostring(timenow) + '_' + symbolOverride + '_' + actionStr + '"}'
+    p
 
 // === Execution ===
 if longSignal
