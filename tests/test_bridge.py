@@ -185,12 +185,31 @@ def api_client():
 
 
 def test_us_geofence_returns_451(api_client):
-    client, _mock_hl, _agent = api_client
+    client, _mock_hl, agent_acct = api_client
     resp_us = client.get("/health", headers={"CF-IPCountry": "US"})
     assert resp_us.status_code == 451
 
     resp_us_lower = client.get("/health", headers={"cf-ipcountry": "us"})
     assert resp_us_lower.status_code == 451
+
+    assert client.get("/", headers={"CF-IPCountry": "US"}).status_code == 451
+    assert (
+        client.post(
+            "/api/register",
+            headers={"CF-IPCountry": "US"},
+            json={
+                "main_wallet_address": Account.create().address,
+                "agent_private_key": agent_acct.key.hex(),
+                "default_slippage_bps": 50,
+            },
+        ).status_code
+        == 451
+    )
+
+    # Read-only SEO/documentation paths are exempt for Googlebot / crawlers
+    for path in ("/robots.txt", "/sitemap.xml", "/guide"):
+        seo_resp = client.get(path, headers={"CF-IPCountry": "US"})
+        assert seo_resp.status_code == 200, f"{path} should be accessible for SEO crawlers"
 
     resp_non_us = client.get("/health", headers={"CF-IPCountry": "DE"})
     assert resp_non_us.status_code == 200

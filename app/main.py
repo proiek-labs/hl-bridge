@@ -36,6 +36,7 @@ from app.schemas import (
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 MAX_BODY_BYTES = 16384  # 16 KB
+SEO_EXEMPT_PATHS = {"/robots.txt", "/sitemap.xml", "/guide"}
 logger = logging.getLogger(__name__)
 
 
@@ -92,9 +93,10 @@ def create_app(
 
     @app.middleware("http")
     async def security_and_protection_middleware(request: Request, call_next):
-        # 1. US Geofencing
+        # 1. US Geofencing (exempt read-only SEO/documentation paths for crawlers)
         country = request.headers.get("CF-IPCountry", "").strip().upper()
-        if country == "US":
+        is_seo_exempt = request.method in ("GET", "HEAD") and request.url.path in SEO_EXEMPT_PATHS
+        if country == "US" and not is_seo_exempt:
             resp = JSONResponse(
                 status_code=451,
                 content={"detail": "Unavailable For Legal Reasons: Service is not available in the US."},

@@ -27,7 +27,10 @@ from dotenv import load_dotenv
 CF_API_BASE = "https://api.cloudflare.com/client/v4"
 ZONE_NAME = "i4bc.com"
 WAF_RULE_DESCRIPTION = "I4BC HL Bridge - Block US Traffic"
-WAF_EXPRESSION = '(http.host eq "hlbridge.i4bc.com" and ip.geoip.country eq "US")'
+WAF_EXPRESSION = (
+    '(http.host eq "hlbridge.i4bc.com" and ip.src.country eq "US" '
+    'and not (http.request.uri.path in {"/robots.txt" "/sitemap.xml" "/guide"}))'
+)
 
 
 def load_config() -> tuple[str, str, str]:
@@ -119,7 +122,10 @@ def ensure_waf_us_block_rule(
     hostname: str,
     dry_run: bool,
 ) -> None:
-    expression = f'(http.host eq "{hostname}" and ip.geoip.country eq "US")'
+    expression = (
+        f'(http.host eq "{hostname}" and ip.src.country eq "US" '
+        'and not (http.request.uri.path in {"/robots.txt" "/sitemap.xml" "/guide"}))'
+    )
     phase = "http_request_firewall_custom"
     target_rule = {
         "action": "block",
