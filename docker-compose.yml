@@ -1,0 +1,13 @@
+services:
+  hl-bridge:
+    build: .
+    container_name: i4bc-hl-bridge
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=sqlite:////app/data/hl_bridge.db
+    volumes:
+      - ./data:/app/data

@@ -1,0 +1,63 @@
+// This Pine Script® v6 source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © I4BC / Proiek Labs — HL Bridge (https://hlbridge.i4bc.com)
+//
+// Non-repainting EMA Crossover + ATR Stop/Target template for I4BC HL Bridge.
+// Connect your TradingView Alert to your personal webhook URL:
+//   https://hlbridge.i4bc.com/webhook/<your_secret_token>
+// Set the Alert Message to: {{strategy.order.alert_message}}
+
+//@version=6
+strategy("I4BC HL Bridge — EMA + ATR Template", overlay=true, initial_capital=1000, default_qty_type=strategy.cash, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.035)
+
+// === Inputs ===
+symbolOverride = input.string("BTC", "Hyperliquid Symbol (e.g., BTC, ETH, SOL)")
+orderSizeUsd   = input.float(100.0, "Order Size (USD)", minval=10.0, step=10.0)
+slippageBps    = input.int(50, "Market Slippage (bps)", minval=5, maxval=500)
+fastLen        = input.int(9, "Fast EMA Length", minval=2)
+slowLen        = input.int(21, "Slow EMA Length", minval=5)
+atrLen         = input.int(14, "ATR Length", minval=2)
+atrSlMult      = input.float(1.5, "ATR Stop Loss Multiplier", minval=0.5, step=0.1)
+atrTpMult      = input.float(3.0, "ATR Take Profit Multiplier", minval=0.5, step=0.1)
+
+// === Indicators ===
+fastEma = ta.ema(close, fastLen)
+slowEma = ta.ema(close, slowLen)
+atrVal  = ta.atr(atrLen)
+
+plot(fastEma, "Fast EMA", color=color.new(color.aqua, 0), linewidth=2)
+plot(slowEma, "Slow EMA", color=color.new(color.orange, 0), linewidth=2)
+
+// === Non-Repainting Signals (Confirmed Bar Close Only) ===
+longSignal  = barstate.isconfirmed and ta.crossover(fastEma, slowEma)
+shortSignal = barstate.isconfirmed and ta.crossunder(fastEma, slowEma)
+
+// === JSON Payload Builders ===
+f_makePayload(string actionStr, bool reduceOnly) =>
+    '{"action":"' + actionStr +
+    '","symbol":"' + symbolOverride +
+    '","size_usd":' + str.tostring(orderSizeUsd) +
+    ',"order_type":"market","limit_px":null,"reduce_only":' + (reduceOnly ? "true" : "false") +
+    ',"slippage_bps":' + str.tostring(slippageBps) +
+    ',"idempotency_key":"' + str.tostring(timenow) + '_' + symbolOverride + '_' + actionStr + '"}'
+
+// === Execution ===
+if longSignal
+    if strategy.position_size < 0
+        strategy.close("Short", alert_message=f_makePayload("close", true))
+    strategy.entry("Long", strategy.long, alert_message=f_makePayload("buy", false))
+
+if shortSignal
+    if strategy.position_size > 0
+        strategy.close("Long", alert_message=f_makePayload("close", true))
+    strategy.entry("Short", strategy.short, alert_message=f_makePayload("sell", false))
+
+// Optional ATR-based exits
+if strategy.position_size > 0
+    longStop = strategy.position_avg_price - atrVal * atrSlMult
+    longTp   = strategy.position_avg_price + atrVal * atrTpMult
+    strategy.exit("Long Exit", "Long", stop=longStop, limit=longTp, alert_message=f_makePayload("close", true))
+
+if strategy.position_size < 0
+    shortStop = strategy.position_avg_price + atrVal * atrSlMult
+    shortTp   = strategy.position_avg_price - atrVal * atrTpMult
+    strategy.exit("Short Exit", "Short", stop=shortStop, limit=shortTp, alert_message=f_makePayload("close", true))

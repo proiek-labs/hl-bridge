@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>I4BC HL Bridge — Non-Custodial TradingView to Hyperliquid</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #090c10;
+      --card: #11161d;
+      --card-border: #1e2733;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #22d3ee;
+      --accent-dim: rgba(34, 211, 238, 0.12);
+      --green: #3fb950;
+      --red: #f85149;
+      --amber: #d29922;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+      padding: 2rem 1rem 4rem;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--card-border);
+    }
+    h1 { margin: 0 0 0.25rem; font-size: 1.65rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin: 0; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-family: var(--mono);
+      border: 1px solid var(--card-border);
+      background: var(--card);
+    }
+    .badge.testnet { color: var(--amber); border-color: rgba(210, 153, 34, 0.4); }
+    .badge.mainnet { color: var(--green); border-color: rgba(63, 185, 80, 0.4); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.85rem;
+    }
+    .step-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent-dim);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+    .btn {
+      background: var(--accent);
+      color: #061016;
+      border: none;
+      border-radius: 8px;
+      padding: 0.65rem 1.1rem;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { opacity: 0.9; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+    }
+    .btn-sm { padding: 0.4rem 0.75rem; font-size: 0.82rem; }
+    .mono { font-family: var(--mono); font-size: 0.88rem; word-break: break-all; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    label { display: block; font-size: 0.86rem; color: var(--muted); margin-bottom: 0.35rem; margin-top: 0.9rem; }
+    input {
+      width: 100%;
+      background: #06080b;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 0.65rem 0.8rem;
+      font-family: var(--mono);
+      font-size: 0.88rem;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+    .row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-top: 1rem; }
+    pre {
+      background: #06080b;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 0.9rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      margin: 0.5rem 0 0;
+    }
+    .status-pill {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 6px;
+      background: #1a212b;
+      color: var(--muted);
+    }
+    .status-ok { background: rgba(63, 185, 80, 0.15); color: var(--green); }
+    .status-warn { background: rgba(210, 153, 34, 0.15); color: var(--amber); }
+    .status-err { background: rgba(248, 81, 73, 0.15); color: var(--red); }
+    .alert {
+      margin-top: 0.9rem;
+      padding: 0.75rem 0.95rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      border: 1px solid var(--card-border);
+      background: #0c1016;
+      display: none;
+    }
+    .alert.show { display: block; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--card-border); }
+    th { color: var(--muted); font-weight: 500; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--card-border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>I4BC HL Bridge</h1>
+        <p class="subtitle">Zero-subscription, non-custodial TradingView &rarr; Hyperliquid webhook bridge powered by Builder Codes.</p>
+      </div>
+      <div style="text-align: right;">
+        <span id="networkBadge" class="badge testnet">loading...</span>
+        <div class="muted mono" style="font-size: 0.75rem; margin-top: 0.35rem;" id="builderInfo">Builder: —</div>
+      </div>
+    </header>
+
+    <!-- STEP 1 -->
+    <section class="card">
+      <div class="step-header">
+        <div class="step-title"><span class="step-num">1</span> Connect Browser Wallet</div>
+        <span id="walletStatus" class="status-pill">Not Connected</span>
+      </div>
+      <p class="muted">Connect MetaMask or Rabby. We'll switch to Arbitrum (<span class="mono">chainId 42161</span>) for Hyperliquid EIP-712 signing and check your current <span class="mono">maxBuilderFee</span>.</p>
+      <div class="row">
+        <button id="connectBtn" class="btn">Connect Wallet</button>
+        <span id="walletAddr" class="mono muted"></span>
+      </div>
+      <div id="feeStatusBox" class="alert"></div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="card">
+      <div class="step-header">
+        <div class="step-title"><span class="step-num">2</span> Approve Builder Fee (Max 0.03%)</div>
+        <span id="feeBadge" class="status-pill">Pending</span>
+      </div>
+      <p class="muted">
+        Sign the official Hyperliquid EIP-712 <span class="mono">ApproveBuilderFee</span> message from your main wallet.
+        No subscription, no upfront cost — only a <strong>0.03% (3 bps)</strong> builder fee on executed bridge orders.
+        You can revoke anytime in 1 click at
+        <a href="https://app.hyperliquid.xyz/builderCodes" target="_blank" rel="noopener noreferrer">app.hyperliquid.xyz/builderCodes</a>.
+      </p>
+      <div class="row">
+        <button id="approveBtn" class="btn" disabled>Approve Builder Fee (Max 0.03%)</button>
+      </div>
+      <div id="approveMsg" class="alert"></div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="card">
+      <div class="step-header">
+        <div class="step-title"><span class="step-num">3</span> Register Hyperliquid API (Agent) Wallet</div>
+        <span id="regBadge" class="status-pill">Not Registered</span>
+      </div>
+      <p class="muted">
+        Create a trade-only API Wallet in Hyperliquid (<span class="mono">More &rarr; API</span>), authorize it, and paste its private key below.
+        <strong>Never paste your main wallet private key</strong> — an API (Agent) wallet can only place/cancel orders and <strong>CANNOT withdraw funds</strong>.
+        Your agent key is encrypted at rest with AES-256-GCM.
+      </p>
+      <label for="agentKeyInput">API (Agent) Wallet Private Key (0x...)</label>
+      <input id="agentKeyInput" type="password" placeholder="0x..." autocomplete="off" />
+
+      <label for="slippageInput">Default Market Slippage (bps, 50 = 0.50%)</label>
+      <input id="slippageInput" type="number" value="50" min="1" max="1000" />
+
+      <div class="row">
+        <button id="registerBtn" class="btn" disabled>Generate TradingView Webhook</button>
+      </div>
+      <div id="regMsg" class="alert"></div>
+
+      <div id="webhookOutput" style="display: none; margin-top: 1.25rem;">
+        <label>Your Personal TradingView Webhook URL</label>
+        <div class="row" style="margin-top: 0.25rem;">
+          <input id="webhookUrlInput" type="text" readonly />
+          <button id="copyUrlBtn" class="btn btn-secondary btn-sm">Copy URL</button>
+        </div>
+
+        <label>TradingView Alert JSON Template</label>
+        <pre id="tvPayloadPre"></pre>
+        <div class="row">
+          <button id="copyPayloadBtn" class="btn btn-secondary btn-sm">Copy JSON</button>
+          <button id="testOrderBtn" class="btn btn-sm">Send $12 Testnet Order (BTC Buy)</button>
+          <button id="closeTestBtn" class="btn btn-secondary btn-sm">Close BTC Position</button>
+          <button id="refreshLogsBtn" class="btn btn-secondary btn-sm">Refresh Logs</button>
+        </div>
+        <div id="testOrderMsg" class="alert"></div>
+      </div>
+    </section>
+
+    <!-- LOGS -->
+    <section class="card" id="logsCard" style="display: none;">
+      <div class="step-header">
+        <div class="step-title">Recent Webhook Executions (Last 50)</div>
+      </div>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Action</th>
+              <th>Symbol</th>
+              <th>USD</th>
+              <th>Status</th>
+              <th>OID / Detail</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <strong>Non-Custodial Open-Source Software:</strong> I4BC HL Bridge never holds user funds and cannot withdraw from your Hyperliquid account.
+      <br />
+      <strong>Compliance Notice:</strong> Not available to US persons or residents. Requests originating from the United States are blocked at the edge and application layer.
+    </footer>
+  </div>
+
+  <script>
+    const state = {
+      network: "testnet",
+      builderAddress: "",
+      builderFeeTenthsBps: 30,
+      walletAddress: null,
+      provider: null,
+      signer: null,
+      secretToken: null,
+      webhookUrl: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function hlInfoUrl() {
+      return state.network === "mainnet"
+        ? "https://api.hyperliquid.xyz/info"
+        : "https://api.hyperliquid-testnet.xyz/info";
+    }
+
+    function hlExchangeUrl() {
+      return state.network === "mainnet"
+        ? "https://api.hyperliquid.xyz/exchange"
+        : "https://api.hyperliquid-testnet.xyz/exchange";
+    }
+
+    function formatApiError(detail, fallback = "Request failed.") {
+      if (!detail) return fallback;
+      if (typeof detail === "string") return detail;
+      if (Array.isArray(detail)) {
+        return detail
+          .map((item) => {
+            if (typeof item === "string") return item;
+            const loc = Array.isArray(item.loc) ? item.loc.slice(1).join(".") : "";
+            const msg = item.msg || item.message || JSON.stringify(item);
+            return loc ? `${loc}: ${msg}` : msg;
+          })
+          .join("; ");
+      }
+      if (typeof detail === "object") {
+        return detail.message || detail.msg || JSON.stringify(detail);
+      }
+      return String(detail);
+    }
+
+    function showAlert(el, msg, type = "ok") {
+      el.textContent = msg;
+      el.className = "alert show " + (type === "err" ? "status-err" : type === "warn" ? "status-warn" : "status-ok");
+    }
+
+    async function loadHealth() {
+      const resp = await fetch("/health");
+      const data = await resp.json();
+      state.network = data.network;
+      state.builderAddress = data.builder_address;
+      state.builderFeeTenthsBps = data.builder_fee_tenths_bps;
+
+      const badge = $("networkBadge");
+      badge.textContent = data.network.toUpperCase();
+      badge.className = "badge " + (data.network === "mainnet" ? "mainnet" : "testnet");
+      $("builderInfo").textContent = `Builder: ${data.builder_address} (${data.default_fee_bps} bps)`;
+
+      if (data.network === "mainnet") {
+        $("testOrderBtn").textContent = "Send $12 Test Order (BTC Buy — Real Funds)";
+      }
+    }
+
+    async function ensureArbitrum() {
+      const arbHex = "0xa4b1";
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: arbHex }],
+        });
+      } catch (err) {
+        if (err.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: arbHex,
+              chainName: "Arbitrum One",
+              nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
+              rpcUrls: ["https://arb1.arbitrum.io/rpc"],
+              blockExplorerUrls: ["https://arbiscan.io"],
+            }],
+          });
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    async function checkBuilderFee() {
+      if (!state.walletAddress) return;
+      const resp = await fetch(hlInfoUrl(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "maxBuilderFee",
+          user: state.walletAddress,
+          builder: state.builderAddress,
+        }),
+      });
+      const feeTenths = Number(await resp.json() || 0);
+      const approved = feeTenths >= state.builderFeeTenthsBps;
+      const box = $("feeStatusBox");
+
+      if (approved) {
+        $("feeBadge").textContent = `Approved (${feeTenths / 1000}%)`;
+        $("feeBadge").className = "status-pill status-ok";
+        showAlert(box, `Builder fee already approved: ${feeTenths} tenths-bps (${feeTenths / 1000}%).`, "ok");
+        $("registerBtn").disabled = false;
+      } else {
+        $("feeBadge").textContent = "Not Approved";
+        $("feeBadge").className = "status-pill status-warn";
+        showAlert(box, `Current maxBuilderFee is ${feeTenths} tenths-bps. Please click "Approve Builder Fee" in Step 2.`, "warn");
+      }
+      $("approveBtn").disabled = false;
+    }
+
+    $("connectBtn").addEventListener("click", async () => {
+      if (!window.ethereum) {
+        alert("No browser wallet detected. Install MetaMask or Rabby.");
+        return;
+      }
+      try {
+        await ensureArbitrum();
+        state.provider = new ethers.BrowserProvider(window.ethereum);
+        await state.provider.send("eth_requestAccounts", []);
+        state.signer = await state.provider.getSigner();
+        state.walletAddress = (await state.signer.getAddress()).toLowerCase();
+
+        $("walletAddr").textContent = state.walletAddress;
+        $("walletStatus").textContent = "Connected";
+        $("walletStatus").className = "status-pill status-ok";
+        await checkBuilderFee();
+      } catch (err) {
+        showAlert($("feeStatusBox"), "Wallet connection failed: " + (err.message || err), "err");
+      }
+    });
+
+    $("approveBtn").addEventListener("click", async () => {
+      if (!state.signer) return;
+      const msgBox = $("approveMsg");
+      try {
+        await ensureArbitrum();
+        const nonce = Date.now();
+        const hlChain = state.network === "mainnet" ? "Mainnet" : "Testnet";
+        const maxFeeRate = (state.builderFeeTenthsBps / 1000) + "%";
+
+        const domain = {
+          name: "HyperliquidSignTransaction",
+          version: "1",
+          chainId: 42161,
+          verifyingContract: "0x0000000000000000000000000000000000000000",
+        };
+        const types = {
+          "HyperliquidTransaction:ApproveBuilderFee": [
+            { name: "hyperliquidChain", type: "string" },
+            { name: "maxFeeRate", type: "string" },
+            { name: "builder", type: "address" },
+            { name: "nonce", type: "uint64" },
+          ],
+        };
+        const message = {
+          hyperliquidChain: hlChain,
+          maxFeeRate,
+          builder: ethers.getAddress(state.builderAddress),
+          nonce,
+        };
+
+        const rawSig = await state.signer.signTypedData(domain, types, message);
+        const sig = ethers.Signature.from(rawSig);
+
+        const body = {
+          action: {
+            type: "approveBuilderFee",
+            hyperliquidChain: hlChain,
+            signatureChainId: "0xa4b1",
+            maxFeeRate,
+            builder: state.builderAddress,
+            nonce,
+          },
+          nonce,
+          signature: { r: sig.r, s: sig.s, v: sig.v },
+        };
+
+        const resp = await fetch(hlExchangeUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const resJson = await resp.json();
+        if (resJson.status === "ok") {
+          showAlert(msgBox, `Builder fee (${maxFeeRate}) approved on Hyperliquid ${hlChain}!`, "ok");
+          await checkBuilderFee();
+        } else {
+          showAlert(msgBox, "Hyperliquid rejected approval: " + JSON.stringify(resJson), "err");
+        }
+      } catch (err) {
+        showAlert(msgBox, "Approval failed: " + (err.message || err), "err");
+      }
+    });
+
+    $("registerBtn").addEventListener("click", async () => {
+      const msgBox = $("regMsg");
+      let agentKey = $("agentKeyInput").value.trim();
+      if (/^[0-9a-fA-F]{64}$/.test(agentKey)) {
+        agentKey = "0x" + agentKey;
+      }
+      const slippageBps = parseInt($("slippageInput").value, 10) || 50;
+
+      if (!agentKey) {
+        showAlert(msgBox, "Please paste your Hyperliquid API (Agent) Wallet private key.", "err");
+        return;
+      }
+
+      try {
+        const resp = await fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            main_wallet_address: state.walletAddress,
+            agent_private_key: agentKey,
+            default_slippage_bps: slippageBps,
+          }),
+        });
+        let data = {};
+        try {
+          data = await resp.json();
+        } catch (_e) {
+          data = { detail: `HTTP ${resp.status} ${resp.statusText}` };
+        }
+        if (!resp.ok) {
+          showAlert(msgBox, formatApiError(data.detail, "Registration failed."), "err");
+          return;
+        }
+
+        state.secretToken = data.secret_token;
+        state.webhookUrl = data.webhook_url;
+        $("agentKeyInput").value = "";
+        $("regBadge").textContent = "Registered";
+        $("regBadge").className = "status-pill status-ok";
+        showAlert(msgBox, `Registered! Authorized Agent: ${data.agent_address}`, "ok");
+
+        $("webhookUrlInput").value = data.webhook_url;
+        $("tvPayloadPre").textContent = JSON.stringify(data.tradingview_payload_template, null, 2);
+        $("webhookOutput").style.display = "block";
+        $("logsCard").style.display = "block";
+        await refreshLogs();
+      } catch (err) {
+        showAlert(msgBox, "Error: " + (err.message || err), "err");
+      }
+    });
+
+    $("copyUrlBtn").addEventListener("click", () => {
+      navigator.clipboard.writeText($("webhookUrlInput").value);
+    });
+    $("copyPayloadBtn").addEventListener("click", () => {
+      navigator.clipboard.writeText($("tvPayloadPre").textContent);
+    });
+
+    async function sendWebhookOrder(payload, label) {
+      if (!state.secretToken) return;
+      const msgBox = $("testOrderMsg");
+      try {
+        const resp = await fetch(`/webhook/${state.secretToken}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (data.status === "filled" || data.status === "resting") {
+          showAlert(msgBox, `${label} ${data.status}! OID: ${data.oid}, AvgPx: ${data.avg_px}, Sz: ${data.total_sz}`, "ok");
+        } else {
+          showAlert(msgBox, `${label} status: ${data.status} — ${data.error || formatApiError(data.detail, "")}`, "warn");
+        }
+        await refreshLogs();
+      } catch (err) {
+        showAlert(msgBox, `${label} failed: ` + (err.message || err), "err");
+      }
+    }
+
+    $("testOrderBtn").addEventListener("click", async () => {
+      if (!state.secretToken) return;
+      if (state.network === "mainnet") {
+        const ok = window.confirm("MAINNET WARNING: This will place a $12 BTC market BUY order using real funds. Continue?");
+        if (!ok) return;
+      }
+      await sendWebhookOrder(
+        {
+          action: "buy",
+          symbol: "BTC",
+          size_usd: 12,
+          order_type: "market",
+          reduce_only: false,
+        },
+        "Test order"
+      );
+    });
+
+    $("closeTestBtn").addEventListener("click", async () => {
+      if (!state.secretToken) return;
+      if (state.network === "mainnet") {
+        const ok = window.confirm("MAINNET: Close your open BTC position (reduce_only=true)?");
+        if (!ok) return;
+      }
+      await sendWebhookOrder(
+        {
+          action: "close",
+          symbol: "BTC",
+          reduce_only: true,
+        },
+        "Close BTC"
+      );
+    });
+
+    async function refreshLogs() {
+      if (!state.secretToken) return;
+      const resp = await fetch(`/api/logs/${state.secretToken}`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const tbody = $("logsBody");
+      tbody.innerHTML = "";
+      for (const row of data.logs) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="mono">${new Date(row.created_at).toLocaleTimeString()}</td>
+          <td class="mono">${row.action}</td>
+          <td class="mono">${row.symbol}</td>
+          <td class="mono">$${row.size_usd}</td>
+          <td class="mono">${row.status}</td>
+          <td class="mono">${row.oid || row.error_message || "—"}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    $("refreshLogsBtn").addEventListener("click", refreshLogs);
+    loadHealth();
+  </script>
+</body>
+</html>
