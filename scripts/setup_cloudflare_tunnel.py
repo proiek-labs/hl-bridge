@@ -157,17 +157,18 @@ def ensure_tunnel_cname(client: httpx.Client, zone_id: str, hostname: str, tunne
 
 
 def write_token_to_vps_env(ssh_target: str, ssh_key: str, remote_env_path: str, tunnel_token: str) -> None:
-    script = (
-        f"python3 -c 'import sys, pathlib; "
-        f"p = pathlib.Path({remote_env_path!r}); "
-        f"tok = sys.stdin.read().strip(); "
-        f"lines = [l for l in (p.read_text().splitlines() if p.exists() else []) if not l.startswith(\"CLOUDFLARE_TUNNEL_TOKEN=\")]; "
-        f"lines.append(f\"CLOUDFLARE_TUNNEL_TOKEN={{tok}}\"); "
-        f"p.write_text(\"\\n\".join(lines) + \"\\n\"); "
-        f"p.chmod(0o600)'"
+    remote_cmd = (
+        f"REMOTE_ENV={remote_env_path} python3 -c "
+        "'import os, sys, pathlib; "
+        "p = pathlib.Path(os.environ[\"REMOTE_ENV\"]); "
+        "tok = sys.stdin.read().strip(); "
+        "lines = [l for l in (p.read_text().splitlines() if p.exists() else []) if not l.startswith(\"CLOUDFLARE_TUNNEL_TOKEN=\")]; "
+        "lines.append(f\"CLOUDFLARE_TUNNEL_TOKEN={tok}\"); "
+        "p.write_text(\"\\n\".join(lines) + \"\\n\"); "
+        "p.chmod(0o600)'"
     )
     subprocess.run(
-        ["ssh", "-i", os.path.expanduser(ssh_key), ssh_target, script],
+        ["ssh", "-i", os.path.expanduser(ssh_key), ssh_target, remote_cmd],
         input=tunnel_token,
         text=True,
         check=True,
