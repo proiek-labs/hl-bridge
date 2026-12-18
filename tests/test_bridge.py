@@ -213,6 +213,10 @@ def test_us_geofence_returns_451(api_client):
 
     resp_non_us = client.get("/health", headers={"CF-IPCountry": "DE"})
     assert resp_non_us.status_code == 200
+
+    for sanctioned in ("CU", "IR", "KP", "SY"):
+        resp_sanc = client.get("/health", headers={"CF-IPCountry": sanctioned})
+        assert resp_sanc.status_code == 451
     data = resp_non_us.json()
     assert data["network"] == "testnet"
     assert data["builder_fee_tenths_bps"] == 30

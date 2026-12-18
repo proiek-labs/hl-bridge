@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Free TradingView Alerts to Hyperliquid Webhook ($0/month, Non-Custodial) — I4BC HL Bridge</title>
+  <title>Free TradingView Alerts to Hyperliquid Webhook ($0/month, Non-Custodial of Funds — No-Withdrawal API Routing) — I4BC HL Bridge</title>
   <meta name="description" content="Connect TradingView strategy & indicator alerts to Hyperliquid perpetuals in 2 minutes. $0/month subscription, non-custodial API wallet, 0.03% builder fee only on fills." />
   <meta property="og:title" content="Free TradingView Alerts to Hyperliquid Webhook — I4BC HL Bridge" />
   <meta property="og:description" content="$0/month, non-custodial TradingView-to-Hyperliquid webhook bridge powered by Hyperliquid Builder Codes." />
@@ -86,29 +86,30 @@
   </style>
 </head>
 <body>
+  <div style="background: rgba(239, 68, 68, 0.14); border-bottom: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; padding: 0.75rem 1.25rem; font-size: 0.82rem; line-height: 1.45; text-align: center;">
+    <strong>RESTRICTED JURISDICTIONS &amp; SANCTIONS NOTICE:</strong> I4BC HL Bridge is strictly unavailable to U.S. Persons (CFTC/SEC), U.S. or Ontario residents, anyone located in the United States, or any person, entity, or wallet in comprehensively sanctioned jurisdictions (Cuba, Iran, North Korea, Syria, Crimea, Donetsk, Luhansk) or on the OFAC SDN List. VPN or proxy circumvention is strictly prohibited. Technical documentation only &mdash; not an offer or solicitation.
+  </div>
   <div class="container">
     <header>
       <div>
-        <a href="/"><strong>&larr; Back to I4BC HL Bridge</strong></a>
+        <strong>I4BC HL Bridge &mdash; Technical Documentation</strong>
       </div>
       <div style="display: flex; gap: 1rem; font-size: 0.9rem;">
-        <a href="/">Launch App</a>
         <a href="https://github.com/proiek-labs/hl-bridge" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </header>
 
     <article class="card">
-      <h1>Free TradingView Alerts to Hyperliquid Webhook ($0/month, Non-Custodial)</h1>
+      <h1>Free TradingView Alerts to Hyperliquid Webhook ($0/month, Non-Custodial of Funds — No-Withdrawal API Routing)</h1>
       <p>
         Most TradingView-to-Hyperliquid bots charge <strong>$29–$99/month</strong> in recurring SaaS fees.
         <strong>I4BC HL Bridge</strong> is 100% open-source and costs <strong>$0/month</strong> — powered natively by
         <strong>Hyperliquid Builder Codes</strong> (a transparent <code>0.03%</code> / <code>3 bps</code> fee only when an order fills).
       </p>
-      <a class="cta" href="/">Open Webhook Setup &rarr;</a>
 
       <h2>2-Minute Setup</h2>
       <ol>
-        <li><strong>Connect Wallet (Arbitrum):</strong> Connect MetaMask or Rabby on <a href="/">hlbridge.i4bc.com</a>.</li>
+        <li><strong>Connect Wallet (Arbitrum):</strong> Connect MetaMask or Rabby on the bridge interface (non-restricted jurisdictions only).</li>
         <li><strong>Approve Builder Fee (Max 0.03%):</strong> Sign Hyperliquid's official EIP-712 <code>ApproveBuilderFee</code> message. You can revoke it in 1 click anytime at <a href="https://app.hyperliquid.xyz/builderCodes" target="_blank" rel="noopener noreferrer">app.hyperliquid.xyz/builderCodes</a>.</li>
         <li><strong>Auto-Generate &amp; Authorize API Wallet:</strong> Click once to generate a trade-only API (Agent) wallet in your browser, authorize it with your main wallet, and receive your personal TradingView Webhook URL.</li>
       </ol>
@@ -126,16 +127,18 @@
   "idempotency_key": "{{timenow}}_{{ticker}}_{{strategy.order.action}}"
 }</pre>
 
-      <h2>Security &amp; Non-Custodial Guarantees</h2>
+      <h2>Security &amp; Non-Custodial of Funds Guarantees</h2>
       <ul>
-        <li><strong>No Withdrawal Permissions:</strong> Hyperliquid API (Agent) wallets can only place and cancel orders. They <strong>cannot withdraw or transfer funds</strong>.</li>
+        <li><strong>No Withdrawal Permissions:</strong> The bridge stores your trade-only Hyperliquid Agent signing key encrypted at rest (<strong>AES-256-GCM</strong>), revocable in 1 click on Hyperliquid, with zero withdrawal ability and zero trading discretion.</li>
         <li><strong>AES-256-GCM Encryption at Rest:</strong> Agent keys are encrypted with a unique random 96-bit nonce per record.</li>
         <li><strong>Anti-Double-Fire &amp; Exact Precision:</strong> Deduplicates identical alerts within 5 seconds, enforces <code>&ge; $10</code> notional, and rounds prices to max 5 significant figures and <code>6 - szDecimals</code> decimals.</li>
       </ul>
     </article>
 
     <footer>
-      <strong>I4BC HL Bridge</strong> &bull; Open-Source (<a href="https://github.com/proiek-labs/hl-bridge" target="_blank" rel="noopener noreferrer">proiek-labs/hl-bridge</a>) &bull; Not available to US persons or residents.
+      <strong>I4BC HL Bridge</strong> &bull; Maintained by independent non-U.S. open-source maintainer <strong>I4BC</strong> (<a href="https://github.com/proiek-labs/hl-bridge" target="_blank" rel="noopener noreferrer">proiek-labs/hl-bridge</a>) &bull; Not available to US persons or sanctioned jurisdictions.
+      <br />
+      <span style="font-size: 0.78rem;">Hyperliquid and TradingView are trademarks of their respective owners; I4BC HL Bridge is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Hyperliquid or TradingView.</span>
     </footer>
   </div>
 </body>

@@ -93,13 +93,13 @@ def create_app(
 
     @app.middleware("http")
     async def security_and_protection_middleware(request: Request, call_next):
-        # 1. US Geofencing (exempt read-only SEO/documentation paths for crawlers)
+        # 1. US & Sanctioned Jurisdiction Geofencing (exempt read-only SEO/documentation paths for crawlers)
         country = request.headers.get("CF-IPCountry", "").strip().upper()
         is_seo_exempt = request.method in ("GET", "HEAD") and request.url.path in SEO_EXEMPT_PATHS
-        if country == "US" and not is_seo_exempt:
+        if country in {"US", "CU", "IR", "KP", "SY"} and not is_seo_exempt:
             resp = JSONResponse(
                 status_code=451,
-                content={"detail": "Unavailable For Legal Reasons: Service is not available in the US."},
+                content={"detail": "Unavailable For Legal Reasons: Service is not available in your jurisdiction."},
             )
         else:
             # 2. Payload size cap (16 KB)
